@@ -441,7 +441,7 @@ function draw(t, now) {
 }
 
 // ------------------------------------------------------------------ size: sharp, but never slow
-const size = { scale: 1, sum: 0, count: 0, tried: null, settled: false };
+const size = { scale: 1, sum: 0, count: 0, tried: null, settled: false, calm: 0, wait: 2, rising: false };
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -452,7 +452,7 @@ function resize() {
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
 }
 
-function watchSpeed(ms) {               // fewer pixels when that really helps
+function watchSpeed(ms) {               // fewer pixels while that really helps, all of them again when there is room
   if (size.settled || ms > 250) return;
   size.sum += ms;
   if (++size.count < 45) return;
@@ -462,9 +462,21 @@ function watchSpeed(ms) {               // fewer pixels when that really helps
     size.scale = Math.min(1, size.scale / 0.8);
     size.settled = true;
   } else if (mean > 23 && size.scale > 0.55) {
+    if (size.rising) size.wait *= 3;              // sharper was too much: ask again much later
     size.tried = mean;
     size.scale *= 0.8;
-  } else size.tried = null;
+    size.calm = 0;
+    size.rising = false;
+  } else {
+    if (size.rising) size.wait = 2;               // sharper was fine
+    size.tried = null;
+    size.rising = false;
+    if (size.scale < 1 && mean < 19 && ++size.calm >= size.wait) {
+      size.scale = Math.min(1, size.scale / 0.8);
+      size.calm = 0;
+      size.rising = true;
+    }
+  }
 }
 
 // ------------------------------------------------------------------ clock and controls
